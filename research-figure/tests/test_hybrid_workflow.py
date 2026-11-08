@@ -30,10 +30,11 @@ def caps():
 
 
 class HybridRoutingTests(unittest.TestCase):
-    def test_registry_retains_two_core_workflows_and_image_first_default(self):
+    def test_registry_retains_three_core_workflows_and_image_first_default(self):
         data = json.loads((ROOT / "assets/capabilities.json").read_text())
         self.assertEqual(data["mechanism_default"]["strategy"], "complete-image-first")
         self.assertIn("hybrid-assembly", data["core_production_workflows"])
+        self.assertIn("image-to-vector", data["core_production_workflows"])
         self.assertEqual(next(m for m in data["modules"] if m["id"] == "hybrid-assembly")["tier"], "core")
 
     def test_image_first_default_is_unchanged(self):

@@ -1,3 +1,4 @@
 # Optional native PPTX audit fixtures and target-render checks; no model API required.
 python-pptx>=1.0.2,<2
 PyMuPDF>=1.24,<2
+CairoSVG>=2.7,<3

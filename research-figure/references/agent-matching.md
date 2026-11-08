@@ -23,7 +23,8 @@ Do **not** activate solely because a message mentions `科研`, `paper`, `model`
 - Publication-quality creative architecture/mechanism composition → **A**, prompt-only if no authorized callable image provider; PaperBanana if installed/authorized.
 - Explicit `TikZ`, source-generating TeX, deterministic formula/timing vector drawing → **T**, canonical v1 diagram only.
 - Actual numerical measurements, ablation, training or benchmark CSV → **C**, no synthesizing unknown numbers.
-- An approved scientific figure requiring **native editable** PPTX/draw.io → approved-reference three-source reconstruction via a real builder; avoid rerunning image generation.
+- An **approved generated architecture image** requiring editable SVG, hybrid SVG/PDF or editable mixed PPTX → `image-to-vector` via exact source hash and inspected vector/bitmap layer plan; do not rerun the image model.
+- An approved scientific figure requiring additional full native editor support → approved-reference three-source reconstruction via a real builder; avoid rerunning image generation.
 - An already generated figure needing scientific, visual or native audit → review real bytes/semantics; audit results are not new figures.
 - Optical/SAR empirical samples → preserve original image pixels.
 

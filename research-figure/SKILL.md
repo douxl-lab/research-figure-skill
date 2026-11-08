@@ -5,7 +5,7 @@ description: >-
 license: MIT; bundled components retain their licenses in THIRD_PARTY_NOTICES.md
 compatibility: Python 3.10+ with jsonschema/Pillow for design coordination; actual host image tool or separately authorized provider for image generation. Layout sources/templates/gallery are bundled. Optional Matplotlib, XeLaTeX/Poppler and native editors remain runtime dependencies.
 metadata:
-  version: "0.9.1"
+  version: "0.9.2"
   category: "scientific-figure-orchestration"
 ---
 
@@ -13,11 +13,11 @@ metadata:
 
 One scientific-figure request has one owner: source contract → references → design → real rendering → source/visual review → requested native/vector export. **Do not wait for the user to name internal kernels. Execute the chosen available route, not merely recommend it.**
 
-## Default: image-model-first, not SVG-first
+## Three core workflows: default image-first, hybrid assembly, and image-to-vector
 
 For new mechanism figures without a specified production strategy, **let the image model design the complete composition**. This default does not remove or demote the code-scaffold + generated-assets workflow. The host LLM understands the mechanism, writes the visual brief, compares candidates and specifies repairs; the image model generates and edits the figure. Use few exact labels and meaningful visual encodings. Equations and tensor dimensions are optional, not prerequisites. Scientific fidelity primarily means correct modules, branches, arrows, dependencies and claims.
 
-A user asking for SVG normally means **host LLM → SVG code → render → inspect**, not a paid image-API SVG request. Do not vectorize every accepted raster figure, force a hybrid workflow or treat editability as a prerequisite for a good mechanism image. Offer reconstruction only when the deliverable requires it. Real measured plots and observed imagery keep their source-preserving paths.
+An **already approved image** requested as editable SVG / mixed SVG+bitmap/PDF/PPTX selects `image-to-vector`: inspect the original, author a source-bound layer plan, and render independent vector objects plus truthful bitmap crops; never wrap an entire image and call it editable. See [vectorization guide](references/image-to-vector.md), [routes](references/routes.md) and [output contracts](references/output-formats.md). A user asking for SVG normally means **host LLM → SVG code → render → inspect**, not a paid image-API SVG request. Do not vectorize every accepted raster figure, force a hybrid workflow or treat editability as a prerequisite for a good mechanism image. Offer reconstruction only when the deliverable requires it. Real measured plots and observed imagery keep their source-preserving paths.
 
 ## Two core production workflows
 
@@ -36,6 +36,7 @@ The design kernel owns exactly one Retriever → Planner → Stylist → Visuali
 | --- | --- | --- |
 | New method/mechanism/architecture image | Local reference selection → design kernel → actual-image review | Templates do not define scientific facts |
 | Code scaffold + generated visual assets | `hybrid-assembly`: locked code scaffold → scoped image generation → code composition → actual-image review | Core workflow; no full-image redraw or fake empirical assets |
+| Approved generated image → vector/mixed SVG/PDF/PPTX | `image-to-vector` with approved-source SHA + inspected layer plan + deterministic exports | Vector and raster object counts are audited; image science/visual fidelity remain unapproved until observed review |
 | Explicit SVG source/editable vector | `llm-svg`: host writes SVG code, renders and inspects it | No image API; a handoff is not an SVG artifact |
 | Explicit precise TikZ/math vector | `tikz` with canonical FigureSpec | Do not force image generation |
 | Real training, ablation or statistical plot | `plot-matplotlib` from complete source data | Never synthesize measurements |
@@ -73,6 +74,8 @@ python "$RFS/scripts/kernel.py" design next --job /project/figures/F01/native-jo
 python "$RFS/scripts/workflow.py" run --spec /project/F01.json --mode hybrid-assembly --host-image-tool ACTUAL_AVAILABLE_TOOL --out /project/figures/F01-hybrid
 
 # Source-preserving explicit alternatives
+# Approved-image conversion: requires --source-image, --source-approval, --layer-plan
+python "$RFS/scripts/workflow.py" run --route image-to-vector --spec /project/F01.json --source-image /project/approved.png --source-approval /project/approval.json --layer-plan /project/layers.json --outputs svg,pdf,pptx,png --out /project/figures/F01-editable
 python "$RFS/scripts/workflow.py" run --spec /project/F01.json --mode tikz --out /project/figures/F01-vector
 python "$RFS/scripts/workflow.py" run --spec /project/F01.json --mode layout --layout-spec /project/layout.yaml --out /project/figures/F01-native
 ```

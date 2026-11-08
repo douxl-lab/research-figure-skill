@@ -2,7 +2,7 @@
 
 ## Public workflow contract
 
-`research-figure` is the only ordinary Skill entry. Internal capabilities are `design`, `image-generation`, `hybrid-assembly`, `layout`, `vector`, `plot`, `reconstruction` and `audit`. Complete-image generation and hybrid assembly are both core production workflows; only the former is the default. Users should describe the figure, not list implementation brands. The design/layout code, local template specs, gallery and export/audit scripts are installed with the Skill. Original project names remain in provenance, licenses and deprecated compatibility aliases; renaming our interface is not claiming authorship of upstream code.
+`research-figure` is the only ordinary Skill entry. Internal capabilities are `design`, `image-generation`, `hybrid-assembly`, `layout`, `vector`, `plot`, `reconstruction` and `audit`. Complete-image generation, code-scaffold hybrid assembly, and approved-image-to-vector reconstruction are all core production workflows; only the first is the creative default. Users should describe the figure, not list implementation brands. The design/layout code, local template specs, gallery and export/audit scripts are installed with the Skill. Original project names remain in provenance, licenses and deprecated compatibility aliases; renaming our interface is not claiming authorship of upstream code.
 
 ## Task flow
 
@@ -17,6 +17,10 @@ Default mode order: native design with available host image tool → labelled ho
 Explicit `--mode hybrid-assembly` overrides the image-first default. The host should select it for natural-language requests such as “先用代码搭骨架，再让模型补素材” or an agreed need for fixed labels/connections and reusable artwork; no backend brand or formula requirement is necessary. It requires canonical `kind: diagram` and an actual host image tool or an explicitly configured, authorized image2-api installation for its asset stage. Missing capabilities block the route instead of silently changing strategy. FigureSpec `kind: hybrid` retains its existing source-preserving handoff; it is not this production-mode selector.
 
 `run` validates and snapshots the source, then writes `hybrid-job.json` with scaffold, assets, composition and review tasks, all pending. Continue those tasks with actual host code/image tools and the existing layout renderer when appropriate. The preparation result is `HOST_ACTION_REQUIRED`, never a rendered scaffold or generated figure. Model generation is limited to the asset stage; code owns global topology, exact labels and final composition. Full instructions are in the core hybrid section of the production SOP.
+
+## Third core route: approved image to mixed editable objects
+
+`--route image-to-vector --source-image path` selects the reconstruction route before considering available image-generation providers. A source image is mandatory; no model API call occurs. With no approved-source hash and inspected layer plan, `run` creates an honest host handoff. With `--source-approval` and `--layer-plan`, `vectorization_pipeline.py` exports actual editable vector shapes/text and lossless bitmap crops. It reports `VECTORIZED_UNREVIEWED`, preserves the input SHA and declares annotation coverage, but cannot certify scientific correctness, visual fidelity or font parity. See [image-to-vector](image-to-vector.md) and [output formats](output-formats.md).
 
 ## Completion
 

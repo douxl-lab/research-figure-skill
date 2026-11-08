@@ -1,4 +1,4 @@
-> v0.9.1: Ordinary use follows [integrated orchestration](orchestration.md). Design/layout sources and materials are bundled under neutral kernel IDs. Named external adapters below are compatibility/optional specialist details, not a requirement for another installation.
+> v0.9.2: Ordinary use follows [integrated orchestration](orchestration.md). Design/layout sources and materials are bundled under neutral kernel IDs. Named external adapters below are compatibility/optional specialist details, not a requirement for another installation.
 
 **Low-level `rfs.py` compatibility routing (not the public workflow default):** FigureSpec Exchange v1 diagrams default to PaperBanana when explicitly authorized and protocol-paired, otherwise to prompt-only. The new **explicit** `--engine tikz` route builds local, source-preserving vector diagrams without any model/API call. It does not automatically replace creative diagrams or attempt to reproduce a PaperBanana image pixel for pixel. Canonical v1 numerical plots always use the original data; hybrids remain split. Do not route a canonical complex diagram to legacy SVG automatically. See [TikZ workflow](tikz-workflow.md) and [canonical-exchange](canonical-exchange.md). Below: legacy v0.1 routing detail.
 
@@ -45,3 +45,5 @@ SCIENTIFIC SOURCES -> FigureSpec
   -> complex method?       -> A: adapt prompt -> generative image candidates -> design lock
   -> simple exact layout?  -> B: native structural drawing, if explicitly chosen
 ```
+
+**Third core production route:** for an already approved generated figure requiring editable vector and bitmap mixed output, choose `image-to-vector` rather than starting new generation. See [routes](routes.md), [image-to-vector](image-to-vector.md), and [formats](output-formats.md).

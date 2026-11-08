@@ -1,5 +1,5 @@
 {
-  "corpus_version": "0.9.1",
+  "corpus_version": "0.9.2",
   "notice": "Human-authored positive/negative/competing-skill expectations; these are NOT observed LLM invocation metrics. Test metadata/dispatched CLI separately.",
   "cases": [
     {
@@ -365,6 +365,20 @@
       "prompt": "Build a scientific method figure with a code-defined scaffold, model-generated assets and deterministic final composition.",
       "activate": true,
       "expected_route": "hybrid-assembly"
+    },
+    {
+      "id": "P27",
+      "lang": "zh",
+      "prompt": "这张用生图模型生成且我已经确认的论文机制图，现在转成 SVG 加位图的混合结构，箭头模块和文字要能改，不要重新生图。",
+      "activate": true,
+      "expected_route": "image-to-vector"
+    },
+    {
+      "id": "P28",
+      "lang": "en",
+      "prompt": "Take my approved image-generated architecture figure and reconstruct editable vector labels/connectors while retaining complex feature thumbnails as bitmap crops in SVG/PPTX.",
+      "activate": true,
+      "expected_route": "image-to-vector"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "format": "rfs-capabilities/2.0",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "upstream_lock": "assets/upstreams.lock.json",
   "modules": [
     {
@@ -32,6 +32,16 @@
       "tier": "core",
       "runtime": "host code/rendering tools plus an actual host image tool or explicit authorized image2-api",
       "execution": "host-action-required; preparation is not scaffold rendering or image generation"
+    },
+    {
+      "id": "image-to-vector",
+      "role": "approved generated image to editable vector objects and true bitmap crops",
+      "guide": "references/image-to-vector.md",
+      "entry": "scripts/vectorization_pipeline.py",
+      "mode": "image-to-vector",
+      "tier": "core",
+      "runtime": "Pillow; optional CairoSVG for PDF/PNG and python-pptx for PPTX",
+      "execution": "deterministic layer-plan compilation; source/science/visual approval not inferred"
     },
     {
       "id": "layout",
@@ -78,6 +88,12 @@
   },
   "core_production_workflows": [
     "complete-image-first",
-    "hybrid-assembly"
+    "hybrid-assembly",
+    "image-to-vector"
+  ],
+  "output_contracts": [
+    "raster",
+    "vector+bitmap",
+    "native-objects"
   ]
 }

@@ -4,7 +4,27 @@
 
 **一个入口，按任务主动选择内部能力。** 设计内核、模板与参考图库已随包提供；用户不需要逐个点名第三方工具。`research-figure-skill` 是仓库名，实际安装入口是 [`research-figure/SKILL.md`](research-figure/SKILL.md)。
 
-## 0.9.1：两条核心工作流，默认生图优先
+## 0.9.2：第三条核心路线——生图后矢量/位图混合重建
+
+本 Skill 的机制图生产路线现在有三个同等级核心选项：**整图生图**（创意任务默认）、**代码骨架＋模型生成素材**（`hybrid-assembly`）、**已批准图像→真正矢量＋原始位图裁剪**（`image-to-vector`）。按任务选用，不把代码骨架路线降成备用，也不要求默认转 SVG。
+
+第三条路线已有实际执行器 [vectorization_pipeline.py](research-figure/scripts/vectorization_pipeline.py)：先锁定实际生成的源图和用户批准的 SHA-256；从观察过的源图编写独立 `rect/ellipse/polyline/text/bitmap` 图层清单；编译为 **可编辑 SVG + 真实位图裁剪、PDF、原生形状 PPTX 与 PNG 预览**。不允许整张 PNG 包进 SVG 就宣称矢量化。文字、连线和布局仍需与 FigureSpec 核对，最终标记 `VECTORIZED_UNREVIEWED`，不能用离线通过替代真实科学/视觉验收。
+
+```bash
+# 只规划，没有批准的图层清单时会输出待执行任务
+python research-figure/scripts/workflow.py plan --route image-to-vector \
+  --spec /project/figure-spec.json --source-image /project/approved.png
+
+# 已批准源图、已观察并填写图层计划时，真正执行混合矢量重建
+python research-figure/scripts/workflow.py run --route image-to-vector \
+  --spec /project/figure-spec.json --source-image /project/approved.png \
+  --source-approval /project/approval.json --layer-plan /project/layers.json \
+  --outputs svg,pdf,pptx,png --out /project/figures/figure-v2
+```
+
+[三路线说明](research-figure/references/routes.md) · [重建与审批说明](research-figure/references/image-to-vector.md) · [输出编辑性分层](research-figure/references/output-formats.md)。保留 FigureSpec v1、既有 image2-api 与 TikZ/LLM SVG、真实数据绘图路径；不自动调用外部付费服务。
+
+## 0.9.1：基础两条路线与 image2-api 集成（历史说明）
 
 **默认由生图模型完成整张机制图，再看图审查与局部编辑。** 不再默认把 AI 限制为局部素材生产，也不要求先用代码搭出整图。少字多图，用特征、Token、Glyph 和信息流解释机制；公式只在确有必要时出现。
 

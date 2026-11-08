@@ -290,6 +290,9 @@ PACKAGE_MANIFEST.json
 !/research-figure/references/quality-gates.md
 !/research-figure/references/recipes.md
 !/research-figure/references/reconstruction.md
+!/research-figure/references/routes.md
+!/research-figure/references/image-to-vector.md
+!/research-figure/references/output-formats.md
 !/research-figure/references/routing.md
 !/research-figure/references/style-spec.md
 !/research-figure/references/tikz-quality-standards.md

@@ -1,6 +1,6 @@
 # Mechanism figure production SOP
 
-**Two core workflows, one default.** Image-first defaults to understand → design the complete image → generate → inspect → targeted edit → deliver. Hybrid assembly is equally maintained: code scaffold → scoped model-generated assets → code composition → inspect → targeted repair. It is a core capability, not a fallback or deprecated feature. Select by the user’s request or agreed task constraints; do not force either strategy onto every figure.
+**Three core workflows, one creative default.** Image-first defaults to understand → design the complete image → generate → inspect → targeted edit → deliver. Hybrid assembly is equally maintained: code scaffold → scoped model-generated assets → code composition → inspect → targeted repair. It is a core capability, not a fallback or deprecated feature. The third core route reconstructs a selected approved generated image into real vector objects and preserved raster crops; see [image-to-vector](image-to-vector.md). Select by the user’s request or agreed task constraints; do not force either strategy onto every figure.
 
 ## Source and visual brief
 
@@ -54,3 +54,7 @@ Real plots use source data and deterministic rendering. Optical/SAR images, pred
 ## Delivery
 
 Default image delivery: the actual final image, a preview as needed, source/prompt/receipt records and a short unresolved-issues statement. SVG, native PPTX, draw.io and vector PDF are additional deliverables only when requested and actually verified. A flattened slide or wrapped PNG must be labelled accordingly. A prompt, dry-run, prepared job or `HOST_ACTION_REQUIRED` response is not a generated figure.
+
+## Third core: approved image → vector / raster-hybrid
+
+Select `--route image-to-vector` when the user has approved a specific saved generated architecture image and wants text, modules, arrows or PDF/PPTX objects editable. Do **not** rerun the image model for a finished figure. Collect exact source SHA approval and inspect the actual image to author a source-bound `layers.json` identifying precise native vector objects and original raster crop regions. The deterministic compiler then generates real SVG + embedded subregion images, SVG-based PDF, native PPTX shapes and PNG preview. A flat bitmap inside SVG is not vectorized, and source images must never be reinterpreted as measured research data. Perform scientific, visual and target-editor review after compilation; the compiler only reports `VECTORIZED_UNREVIEWED`. Full schema, CLI and acceptance in [image-to-vector guide](image-to-vector.md).

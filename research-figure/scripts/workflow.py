@@ -19,7 +19,7 @@ from kernels import ALIASES, discover, python_for_design
 
 ROOT = Path(__file__).resolve().parents[1]
 MODES = ("auto", "design-native", "design-provider", "tikz",
-         "plot-matplotlib", "prompt-only", "layout", "native-svg", "image2-api", "llm-svg", "hybrid-assembly")
+         "plot-matplotlib", "prompt-only", "layout", "native-svg", "image2-api", "llm-svg", "hybrid-assembly", "image-to-vector")
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -32,7 +32,7 @@ def read_json(path: Path) -> dict[str, Any]:
 def make_plan(spec: dict[str, Any], capabilities: dict[str, dict[str, Any]], *,
               mode: str = "auto", host_image_tool: str | None = None,
               allow_external: bool = False, image2_root: Path | None = None,
-              dry_run: bool = False) -> dict[str, Any]:
+              dry_run: bool = False, source_image: Path | None = None) -> dict[str, Any]:
     mode = ALIASES.get(mode, mode)
     if mode not in MODES:
         raise ValueError(f"Unknown mode: {mode}")
@@ -54,6 +54,7 @@ def make_plan(spec: dict[str, Any], capabilities: dict[str, dict[str, Any]], *,
         "mode": None, "capabilities": capabilities,
         "host_image_tool": host_image_tool, "external_authorized": allow_external,
         "image2_root": str(image2_root.resolve()) if image2_root else None, "dry_run": dry_run,
+        "source_image": str(source_image.resolve()) if source_image else None,
         "references": ["references/orchestration.md"], "blockers": [],
         "verification": {"runtime": "PENDING", "scientific": "PENDING",
                          "visual": "PENDING", "native_editability": "PENDING"},
@@ -77,7 +78,9 @@ def make_plan(spec: dict[str, Any], capabilities: dict[str, dict[str, Any]], *,
     else:
         plan["references"].extend(["references/core-capabilities.md", "references/layout-library.md"])
         if mode == "auto":
-            if not canonical and spec.get("generation", {}).get("intent") == "exact":
+            if source_image is not None:
+                mode = "image-to-vector"
+            elif not canonical and spec.get("generation", {}).get("intent") == "exact":
                 mode = "native-svg"
             elif host_image_tool:
                 mode = "design-native" if canonical and pb["files"]["skill/native_host.py"] else "bundled-host-workflow"
@@ -108,6 +111,13 @@ def make_plan(spec: dict[str, Any], capabilities: dict[str, dict[str, Any]], *,
             if not (allow_external or dry_run):
                 plan["blockers"].append("Service/data/cost authorization is missing; an offline dry-run needs none")
             plan["references"].append("references/local-image-pipeline.md")
+        elif mode == "image-to-vector":
+            if not canonical or kind != "diagram" or spec.get("datasets"):
+                plan["blockers"].append("Image-to-vector only accepts canonical non-measured diagram FigureSpec v1")
+            if source_image is None or not source_image.is_file():
+                plan["blockers"].append("Provide an existing --source-image from a reviewed image generation")
+            plan["status"] = "HOST_ACTION_REQUIRED"  # until source approval and layer plan are supplied
+            plan["references"].extend(["references/image-to-vector.md", "references/output-formats.md"])
         elif mode == "hybrid-assembly":
             if not canonical:
                 plan["blockers"].append("Hybrid assembly requires canonical FigureSpec v1")
@@ -207,6 +217,8 @@ def hybrid_handoff(spec: Path, out: Path, plan: dict[str, Any]) -> dict[str, Any
 
 def execute(plan: dict[str, Any], spec: Path, out: Path, *, root: Path = ROOT,
             candidates: int = 2, timeout: int = 1800,
+            source_approval: Path | None = None, layer_plan: Path | None = None,
+            outputs: tuple[str, ...] = ("svg", "pdf", "pptx", "png"),
             cvpr_spec: Path | None = None, layout_spec: Path | None = None,
             image2_config: Path | None = None, prompt: Path | None = None) -> dict[str, Any]:
     if plan["status"] == "BLOCKED":
@@ -255,6 +267,31 @@ def execute(plan: dict[str, Any], spec: Path, out: Path, *, root: Path = ROOT,
                 command.append("--allow-external")
             result = _invoke(command, cwd=spec.parent, env=env, timeout=timeout)
             result["mode"] = mode
+        elif mode == "image-to-vector":
+            source_image = Path(plan["source_image"])
+            if source_approval is None or layer_plan is None:
+                import hashlib
+                (out / "figure-spec.json").write_bytes(spec.read_bytes())
+                (out / "source-record.json").write_text(json.dumps({
+                    "source_path": str(source_image),
+                    "source_sha256": hashlib.sha256(source_image.read_bytes()).hexdigest(),
+                    "approval_manifest": str(source_approval) if source_approval else None,
+                    "layer_plan": str(layer_plan) if layer_plan else None,
+                    "status": "AWAITING_APPROVAL_AND_LAYER_ANNOTATION",
+                    "instruction": "Inspect actual source; record explicit source approval and authored bitmap/vector layer geometry. Then rerun with --source-approval and --layer-plan. No output has been vectorized."
+                }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                result = {"status": "HOST_ACTION_REQUIRED", "mode": mode,
+                    "source_record": str(out / "source-record.json"),
+                    "instruction": "Approve exact source hash and author a source-bound layer plan before rendering"}
+            else:
+                from vectorization_pipeline import render
+                manifest = render(spec_path=spec, source_path=source_image,
+                    approval_path=source_approval.resolve(), layers_path=layer_plan.resolve(),
+                    out=out / "vectorized", formats=outputs)
+                result = {"status": manifest["status"], "mode": mode,
+                    "manifest": str(out / "vectorized/vectorization-manifest.json"),
+                    "artifacts": list(manifest["artifacts"]),
+                    "scientific_review": "PENDING", "visual_review": "PENDING"}
         elif mode == "hybrid-assembly":
             result = hybrid_handoff(spec, out, plan)
         elif mode == "llm-svg":
@@ -306,13 +343,17 @@ def main() -> int:
     parser.add_argument("--spec", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--backend-dir", type=Path, help="Explicit parent of design/layout kernel overrides; bundled kernels are the default")
-    parser.add_argument("--mode", default="auto", metavar="MODE", help=", ".join(MODES))
+    parser.add_argument("--mode", "--route", dest="mode", default="auto", metavar="MODE", help=", ".join(MODES))
     parser.add_argument("--host-image-tool", help="Actual available host tool name; never infer one from installed packages")
     parser.add_argument("--allow-external", action="store_true", help="Only after task/service-specific disclosure and cost authorization")
     parser.add_argument("--image2-root", type=Path, help="Explicit optional image2-api installation; never auto-cloned")
     parser.add_argument("--image2-config", type=Path, help="Project-local service config; no credentials in source")
     parser.add_argument("--prompt", type=Path, help="Reviewed prompt for image2-api")
     parser.add_argument("--dry-run", action="store_true", help="image2-api only: offline request validation, never generation")
+    parser.add_argument("--source-image", type=Path, help="Exact approved image generated earlier; no implicit image generation")
+    parser.add_argument("--source-approval", type=Path, help="JSON {status: approved, source_sha256: ...} user-declared approval")
+    parser.add_argument("--layer-plan", type=Path, help="Inspected source-bound JSON bitmap/vector reconstruction plan")
+    parser.add_argument("--outputs", default="svg,pdf,pptx,png", help="Requested vectorization deliverables")
     parser.add_argument("--layout-spec", "--cvpr-spec", dest="layout_spec", type=Path)
     parser.add_argument("--candidates", type=int, default=2)
     parser.add_argument("--timeout", type=int, default=1800)
@@ -328,7 +369,7 @@ def main() -> int:
                 raise ValueError("--spec is required")
             plan = make_plan(read_json(args.spec), caps, mode=args.mode,
                              host_image_tool=args.host_image_tool, allow_external=args.allow_external,
-                             image2_root=args.image2_root, dry_run=args.dry_run)
+                             image2_root=args.image2_root, dry_run=args.dry_run, source_image=args.source_image)
             if args.action == "plan":
                 result = plan
             else:
@@ -336,7 +377,9 @@ def main() -> int:
                     raise ValueError("--out is required")
                 result = execute(plan, args.spec, args.out, candidates=args.candidates,
                                  timeout=args.timeout, layout_spec=args.layout_spec,
-                                 image2_config=args.image2_config, prompt=args.prompt)
+                                 image2_config=args.image2_config, prompt=args.prompt,
+                    source_approval=args.source_approval, layer_plan=args.layer_plan,
+                    outputs=tuple(x.strip() for x in args.outputs.split(",")))
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 2 if result.get("status") == "BLOCKED" else 0
     except (ValueError, OSError) as exc:
