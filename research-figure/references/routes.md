@@ -1,4 +1,4 @@
-# Research figure production routes (v0.9.2)
+# Research figure production routes (v0.10.0)
 
 A **content kind** describes scientific content; a **production route** describes how the figure is made. They are not interchangeable. Canonical `FigureSpec v1 (schema_version=1.0.0)` remains unchanged. In particular, FigureSpec `kind=hybrid` means a source-preserving scientific panel, **not** `hybrid-assembly` production. Do not put `route` inside FigureSpec unless a future schema explicitly adds it.
 

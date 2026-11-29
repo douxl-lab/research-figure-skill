@@ -1,15 +1,22 @@
-> v0.9.2: Ordinary use follows [integrated orchestration](orchestration.md). Design/layout sources and materials are bundled under neutral kernel IDs. Named external adapters below are compatibility/optional specialist details, not a requirement for another installation.
+> v0.10.0: Ordinary use follows [integrated orchestration](orchestration.md). Design/layout sources and materials are bundled under neutral kernel IDs. Named external adapters below are compatibility/optional specialist details, not a requirement for another installation.
 
 **Low-level `rfs.py` compatibility routing (not the public workflow default):** FigureSpec Exchange v1 diagrams default to PaperBanana when explicitly authorized and protocol-paired, otherwise to prompt-only. The new **explicit** `--engine tikz` route builds local, source-preserving vector diagrams without any model/API call. It does not automatically replace creative diagrams or attempt to reproduce a PaperBanana image pixel for pixel. Canonical v1 numerical plots always use the original data; hybrids remain split. Do not route a canonical complex diagram to legacy SVG automatically. See [TikZ workflow](tikz-workflow.md) and [canonical-exchange](canonical-exchange.md). Below: legacy v0.1 routing detail.
 
 The public `workflow.py` defaults to complete-image generation with a real host image tool or an explicitly configured, authorized image2-api/provider. Code scaffold + generated assets remains a first-class **core** workflow via `--mode hybrid-assembly`, selected for an explicit request or agreed task fit; it is not a fallback and must not be silently replaced by complete-image generation. It never considers `prompt-only` a completed image. SVG requested by the user can be authored directly by the host LLM via `llm-svg`, without an image API. See [production SOP](mechanism-figure-workflow.md).
 
+### Approved images: choose by requested editability
+
+- **Approved generated figure → `image-to-vector`:** For editable SVG/PDF/PPTX with original bitmap crops, inspect the approved source and author a layer plan bound to its SHA-256. Compile independent editable shapes/text plus raster regions; do not regenerate the image. See [routes](routes.md) and [image-to-vector](image-to-vector.md).
+- **Approved visual reference → full native PPTX / draw.io reconstruction:** When native objects and connectors are the required deliverable, hand the approved reference, canonical FigureSpec, and notes from inspecting the actual image to a native PPTX/draw.io builder. Review the saved native files; a mixed export is not a substitute. See [three-source reconstruction](reconstruction.md) and [output formats](output-formats.md).
+
 # Legacy low-level FigureRouter (public core workflows are above)
+
+**`A` / `B` / `C` are compatibility shorthand for legacy `rfs.py` only**, not public `workflow.py` route names.
 
 ## Decision precedence
 
 1. If actual experimental values, axes or error bars are involved, use **C / `plot-matplotlib`** from source data. Do not use an image generator for numeric artwork. Unknown measurements remain missing.
-2. If the user provides an approved reference and asks for editable files, skip generative creation. Use the **three-source reconstruction package** and a native builder.
+2. If full native editing is requested for an approved reference, skip generative creation. Use the **three-source reconstruction package** and a native builder.
 3. For research method diagrams, model architecture and overviews, default to **A / creative** with a binding exact node/edge contract. Accurate science does **not** imply `generation.intent=exact`; this flag means the user specifically wants a structure-first, simple native diagram.
 4. Only when explicitly requested or scientifically suited, use **B / native SVG**. Complex topologies, aesthetic refinement, long edge crossings and node crowding are warnings that deterministic layout may look poor.
 5. For measured imagery panels, preserve original input pixels. Any synthetic asset must remain clearly separated from empirical evidence.
@@ -41,9 +48,7 @@ The public `workflow.py` defaults to complete-image generation with a real host 
 ```
 SCIENTIFIC SOURCES -> FigureSpec
   -> numeric facts?        -> C: code plots -> source provenance & publication audit
-  -> selected reference?   -> three-source editable reconstruction -> actual native render audit
+  -> full native editing?  -> three-source reconstruction -> actual native render audit
   -> complex method?       -> A: adapt prompt -> generative image candidates -> design lock
   -> simple exact layout?  -> B: native structural drawing, if explicitly chosen
 ```
-
-**Third core production route:** for an already approved generated figure requiring editable vector and bitmap mixed output, choose `image-to-vector` rather than starting new generation. See [routes](routes.md), [image-to-vector](image-to-vector.md), and [formats](output-formats.md).

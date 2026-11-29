@@ -12,6 +12,7 @@ import argparse
 import base64
 import hashlib
 import io
+import os
 import json
 import math
 import re
@@ -134,6 +135,13 @@ def validate_plan(plan: dict, approval: dict, source_sha: str, size: tuple[int, 
     return layers
 
 
+def text_font(value: str) -> str:
+    """Use an installed CJK font for Chinese editable text on Windows."""
+    if os.name == "nt" and any("\u2e80" <= c <= "\u9fff" or "\uf900" <= c <= "\ufaff" for c in value):
+        return "Microsoft YaHei"
+    return "Arial"
+
+
 def build_svg(source: Image.Image, layers: list[dict], background: str) -> tuple[bytes, list[tuple[str, bytes]]]:
     w, h = source.size
     root = ET.Element(f"{{{SVG}}}svg", {"width": str(w), "height": str(h),
@@ -184,7 +192,7 @@ def build_svg(source: Image.Image, layers: list[dict], background: str) -> tuple
             size = layer.get("font_size", 16)
             lines = layer["text"].split("\n")
             text = ET.SubElement(group, f"{{{SVG}}}text", {"x": str(x), "y": str(y + size),
-                "font-size": str(size), "font-family": "Arial, sans-serif",
+                "font-size": str(size), "font-family": text_font(layer["text"]) + ", sans-serif",
                 "fill": layer.get("fill", "#222222")})
             for i, value in enumerate(lines):
                 ET.SubElement(text, f"{{{SVG}}}tspan", {"x": str(x), "dy": "0" if i == 0 else "1.2em"}).text = value
@@ -195,6 +203,8 @@ def build_pptx(path: Path, source: Image.Image, layers: list[dict], crops: dict[
     from pptx import Presentation
     from pptx.dml.color import RGBColor
     from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
+    from pptx.oxml.ns import qn
+    from pptx.oxml.xmlchemy import OxmlElement
     from pptx.util import Emu, Pt
     prs = Presentation()
     w, h = source.size
@@ -238,10 +248,20 @@ def build_pptx(path: Path, source: Image.Image, layers: list[dict], crops: dict[
             tf = sh.text_frame; tf.word_wrap = True
             tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
             tf.text = layer["text"]
+            font_name = text_font(layer["text"])
             for paragraph in tf.paragraphs:
                 for run in paragraph.runs:
-                    run.font.name = "Arial"; run.font.size = Pt(layer.get("font_size",16)*0.75)
+                    run.font.name = font_name
+                    run.font.size = Pt(layer.get("font_size",16)*0.75)
                     run.font.color.rgb = RGBColor.from_string(layer.get("fill", "#222222").lstrip("#"))
+                    if font_name != "Arial":
+                        # python-pptx sets a:latin only; DrawingML selects a:ea for CJK.
+                        rpr = run._r.get_or_add_rPr()
+                        ea = rpr.find(qn("a:ea"))
+                        if ea is None:
+                            ea = OxmlElement("a:ea")
+                            rpr.find(qn("a:latin")).addnext(ea)
+                        ea.set("typeface", font_name)
         sh.name = "rfs-" + layer["id"]
     prs.save(path)
 

@@ -9,13 +9,91 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from pathlib import Path
+import unicodedata
+from html import unescape
+from pathlib import Path, PureWindowsPath
+from urllib.parse import unquote
 
 ALLOWED = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+FIELD_RE = re.compile(r"([A-Za-z0-9_-]+):(?:[ \t]+(.+)|[ \t]*)")
+# Reject ambiguous plain scalars from the YAML 1.1/1.2 resolvers; quote them for strings.
+NON_STRING_SCALAR_RE = re.compile(
+    r"(?:true|false|y|n|yes|no|on|off|null|~"
+    r"|[-+]?(?:\.inf|\.nan|0b[01_]+|0o[0-7_]+|0x[0-9a-f_]+"
+    r"|(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9_]+)(?:e[-+]?[0-9]+)?"
+    r"|[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?)"
+    r"|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt \t][0-9].*)?)",
+    re.IGNORECASE,
+)
+LINK_DEST = r"(?:<(?P<angle>[^<>\n]*)>|(?P<bare>(?:\\[^\n]|[^\s()<>\\]|\((?:\\[^\n]|[^()\n\\])*\))+))"
+LABEL_ATOM = r"(?:\\[^\n]|[^\[\]\\\n]|\n(?![ \t]*(?:\n|$)))"
+INLINE_LINK_RE = re.compile(
+    rf"(?<!\\)\[(?:{LABEL_ATOM}|\[{LABEL_ATOM}*\])*\]\([ \t\n]*" + LINK_DEST
+    + r"""(?:[ \t\n]+(?:"[^"\n]*"|'[^'\n]*'|\([^\n)]*\)))?[ \t\n]*\)"""
+)
+LINK_DEFINITION_RE = re.compile(r"(?m)^ {0,3}\[[^\]\n]+\]:[ \t]*(?:\n[ \t]*)?" + LINK_DEST + r"(?=[ \t\n]|$)")
+
+
+def _fallback_header(before: str) -> dict:
+    # Only single-line strings, a simple folded description, and a metadata submapping.
+    error = "Cannot parse restricted frontmatter without PyYAML; install PyYAML or use skills-ref"
+
+    def scalar(value: str) -> str | None:
+        if not value:
+            return None
+        if re.fullmatch(r'"[^"\\]*"', value):
+            return value[1:-1]
+        if re.fullmatch(r"'(?:[^']|'')*'", value):
+            return value[1:-1].replace("''", "'")
+        if NON_STRING_SCALAR_RE.fullmatch(value):
+            raise ValueError(error)
+        if re.search(r"""^(?:["'!&*|>{}\[\]@`%#]|[-?:](?:[ \t]|$))|:(?:[ \t]|$)|[ \t]#""", value):
+            raise ValueError(error)
+        return value
+
+    result = {}
+    lines = before.split("\n")
+    pos = 0
+    while pos < len(lines):
+        line = lines[pos]
+        pos += 1
+        if not line.strip(" \t") or line.lstrip(" \t").startswith("#"):
+            continue
+        field = FIELD_RE.fullmatch(line)
+        if field is None or field[1] in result:
+            raise ValueError(error)
+        key, value = field[1], (field[2] or "").rstrip(" \t")
+        folded = key == "description" and value == ">-"
+        if not folded and (key != "metadata" or value):
+            result[key] = scalar(value)
+            continue
+
+        start = pos
+        while pos < len(lines) and lines[pos].startswith((" ", "\t")) and lines[pos].strip(" \t"):
+            pos += 1
+        block = lines[start:pos]
+        if not block:
+            result[key] = "" if folded else None
+            continue
+        indent = len(block[0]) - len(block[0].lstrip(" "))
+        if not indent or any(not row.startswith(" " * indent) or row[indent] in " \t" for row in block):
+            raise ValueError(error)
+        if folded:
+            result[key] = " ".join(row[indent:] for row in block)
+            continue
+        metadata = {}
+        for row in block:
+            field = FIELD_RE.fullmatch(row[indent:])
+            if field is None or field[1] in metadata:
+                raise ValueError(error)
+            metadata[field[1]] = scalar((field[2] or "").rstrip(" \t"))
+        result[key] = metadata
+    return result
 
 
 def _header(raw: str) -> dict:
+    raw = raw.replace("\r\n", "\n")
     if not raw.startswith("---\n"):
         raise ValueError("SKILL.md must start with YAML frontmatter (---)")
     before, marker, rest = raw[4:].partition("\n---\n")
@@ -24,27 +102,7 @@ def _header(raw: str) -> dict:
     try:
         import yaml  # type: ignore
     except ImportError:
-        # Best-effort fallback for the restricted frontmatter shape shipped with
-        # this skill. It deliberately does not claim complete YAML validation.
-        match_name = re.search(r"(?m)^name:\s*([^\n]+)$", before)
-        match_description = re.search(r"(?ms)^description:\s*>-\s*\n((?:[ ]{2,}[^\n]*\n?)*)", before)
-        match_license = re.search(r"(?m)^license:\s*([^\n]+)$", before)
-        match_compat = re.search(r"(?m)^compatibility:\s*([^\n]+)$", before)
-        match_version = re.search(r'(?m)^[ ]{2}version:\s*["\']?([^"\'\n]+)', before)
-        match_category = re.search(r'(?m)^[ ]{2}category:\s*["\']?([^"\'\n]+)', before)
-        if not match_name or not match_description:
-            raise ValueError("Cannot parse name and folded description without PyYAML; install PyYAML or use skills-ref")
-        desc = " ".join(line.strip() for line in match_description.group(1).splitlines() if line.strip())
-        result = {"name": match_name.group(1).strip(), "description": desc}
-        if match_license:
-            result["license"] = match_license.group(1).strip()
-        if match_compat:
-            result["compatibility"] = match_compat.group(1).strip()
-        if match_version or match_category:
-            result["metadata"] = {}
-            if match_version: result["metadata"]["version"] = match_version.group(1).strip()
-            if match_category: result["metadata"]["category"] = match_category.group(1).strip()
-        return result
+        return _fallback_header(before)
     try:
         meta = yaml.safe_load(before)
     except yaml.YAMLError as e:
@@ -52,6 +110,101 @@ def _header(raw: str) -> dict:
     if not isinstance(meta, dict):
         raise ValueError("Frontmatter must be a YAML mapping")
     return meta
+
+
+def _markdown_lines(text: str):
+    """Keep line boundaries but ignore fenced and indented code examples."""
+    fence = ""
+    can_start_indented = True
+    for line in text.splitlines():
+        match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if match and match[1].startswith(fence) and not match[2].strip():
+                fence = ""
+                can_start_indented = True
+            yield ""
+        elif not line.strip(" \t"):
+            can_start_indented = True
+            yield ""
+        elif can_start_indented and line.expandtabs(4).startswith("    "):
+            # An indented block cannot interrupt a paragraph.
+            yield ""
+        elif match and (match[1][0] == "~" or "`" not in match[2]):
+            fence = match[1]
+            yield ""
+        else:
+            can_start_indented = False
+            yield line
+
+
+def _heading_slugs(text: str) -> set[str]:
+    """Generate GitHub-style IDs for ATX and Setext Markdown headings."""
+    slugs: set[str] = set()
+    previous = ""
+    for line in _markdown_lines(text):
+        atx = re.fullmatch(r" {0,3}#{1,6}[ \t]+(.+)", line)
+        if atx:
+            heading = re.sub(r"[ \t]+#+[ \t]*$", "", atx[1])
+        elif previous and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line):
+            heading = previous
+        else:
+            previous = line.strip() if not line.startswith(("    ", "\t")) else ""
+            continue
+        previous = ""
+        heading = INLINE_LINK_RE.sub(lambda m: m[0].split("](", 1)[0][1:], heading)
+        heading = re.sub(r"</?[A-Za-z][^>]*>", "", heading)
+        heading = re.sub(r"(?<!\w)(_+)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", heading)
+        heading = unescape(heading).strip().lower()
+        base = "".join(c for c in heading if c in "-_ " or c.isalnum()
+                       or unicodedata.category(c).startswith("M")).replace(" ", "-")
+        slug, suffix = base, 1
+        while slug in slugs:
+            slug = f"{base}-{suffix}"
+            suffix += 1
+        slugs.add(slug)
+    return slugs
+
+
+def _local_link_errors(root: Path, body: str) -> list[str]:
+    root = root.resolve()
+    markdown = "\n".join(_markdown_lines(body))
+    markdown = re.sub(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", "", markdown)
+    destinations = {m["angle"] if m["angle"] is not None else m["bare"]
+                    for pattern in (INLINE_LINK_RE, LINK_DEFINITION_RE) for m in pattern.finditer(markdown)}
+    errors = []
+    headings: dict[Path, set[str]] = {}
+    own_slugs: set[str] | None = None
+    for raw in sorted(destinations):
+        href = unescape(re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", raw))
+        if not href or href.lower().startswith(("http://", "https://", "mailto:")):
+            continue
+        path, _, fragment = href.partition("#")
+        if not path and fragment:
+            if own_slugs is None:
+                own_slugs = _heading_slugs(body)
+            if unquote(fragment) not in own_slugs:
+                errors.append(f"Broken local Markdown anchor in SKILL.md: {raw}")
+            continue
+        rel = unquote(path.split("?", 1)[0]).replace("\\", "/")
+        if not rel:
+            continue
+        try:
+            if rel.startswith("/") or PureWindowsPath(rel).drive:
+                errors.append(f"Local link points outside Skill root in SKILL.md: {raw}")
+                continue
+            target = (root / rel).resolve()
+            if not target.is_relative_to(root):
+                errors.append(f"Local link points outside Skill root in SKILL.md: {raw}")
+            elif not target.is_file():
+                errors.append(f"Broken local relative link in SKILL.md: {raw}")
+            elif fragment and Path(rel).suffix.lower() == ".md":
+                if target not in headings:
+                    headings[target] = _heading_slugs(target.read_text(encoding="utf-8"))
+                if unquote(fragment) not in headings[target]:
+                    errors.append(f"Broken local Markdown anchor in SKILL.md: {raw}")
+        except (OSError, RuntimeError, ValueError):
+            errors.append(f"Cannot validate local link in SKILL.md: {raw}")
+    return errors
 
 
 def check(root: Path) -> dict:
@@ -100,9 +253,8 @@ def check(root: Path) -> dict:
         errors.append("metadata must be a string-to-string YAML mapping")
     if len(contents.splitlines()) > 500:
         warnings.append("SKILL.md exceeds recommended 500 lines")
-    for rel in sorted(set(re.findall(r"\]\(((?:references|scripts|assets)/[^)#]+)(?:#[^)]*)?\)", contents))):
-        if not (root / rel).is_file():
-            errors.append(f"Broken local relative link in SKILL.md: {rel}")
+    body = contents.split("\n---\n", 1)[1]
+    errors.extend(_local_link_errors(root, body))
     # Optional Codex UI metadata is not a portable skill-discovery override.
     agent = root / "agents" / "openai.yaml"
     if agent.is_file():

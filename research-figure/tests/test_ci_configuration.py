@@ -1,4 +1,5 @@
 """Workflow packaging guards; YAML parsing augments the always-on shape checks."""
+import json
 from pathlib import Path
 import unittest
 import sys
@@ -31,6 +32,19 @@ class CIConfigurationTests(unittest.TestCase):
         for step in steps:
             self.assertNotEqual('uses' in step, 'run' in step, step)
 
+
+    def test_ci_package_artifact_matches_capabilities_version(self):
+        workflow = ROOT / '.github/workflows/ci.yml'
+        if not workflow.is_file():
+            self.skipTest('Installable Skill intentionally omits repository GitHub workflows')
+        capabilities = ROOT / 'research-figure/assets/capabilities.json'
+        version = json.loads(capabilities.read_text(encoding='utf-8'))['version']
+        artifact = f'research-figure-{version}'
+        archive = f'/tmp/{artifact}.zip'
+        lines = workflow.read_text(encoding='utf-8').splitlines()
+        self.assertIn(f'        run: python research-figure/scripts/build_package.py --out {archive}', lines)
+        self.assertIn(f'          name: {artifact}', lines)
+        self.assertIn(f'          path: {archive}', lines)
 
     def test_inventory_guard_rejects_ignored_source(self):
         rel = 'research-figure/kernels/design/agents/__init__.py'

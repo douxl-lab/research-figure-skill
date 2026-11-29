@@ -1,5 +1,5 @@
 {
-  "corpus_version": "0.9.2",
+  "corpus_version": "0.10.0",
   "notice": "Human-authored positive/negative/competing-skill expectations; these are NOT observed LLM invocation metrics. Test metadata/dispatched CLI separately.",
   "cases": [
     {
@@ -379,6 +379,34 @@
       "prompt": "Take my approved image-generated architecture figure and reconstruct editable vector labels/connectors while retaining complex feature thumbnails as bitmap crops in SVG/PPTX.",
       "activate": true,
       "expected_route": "image-to-vector"
+    },
+    {
+      "id": "P29",
+      "lang": "zh",
+      "prompt": "帮我把这篇论文的方法架构图重画一版，突出创新模块、少写文字，直接出高清图。",
+      "activate": true,
+      "expected_route": "creative-image-or-block"
+    },
+    {
+      "id": "P30",
+      "lang": "zh",
+      "prompt": "给我的算法机制画一个简洁的 SVG 架构图，用代码直接写 SVG 并渲染检查，不调付费生图 API。",
+      "activate": true,
+      "expected_route": "llm-svg"
+    },
+    {
+      "id": "N27",
+      "lang": "zh",
+      "prompt": "帮我画一张纯黑白印刷线条风的论文系统流程图，严格单色无灰阶。",
+      "activate": false,
+      "expected_route": "explicit-other-skill"
+    },
+    {
+      "id": "N28",
+      "lang": "zh",
+      "prompt": "帮我设计一个多视图联动的模型诊断交互式可视分析面板。",
+      "activate": false,
+      "expected_route": "explicit-other-skill"
     }
   ]
 }

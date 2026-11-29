@@ -15,7 +15,7 @@ This is a local material library, not a list of links. `kernels/layout/` include
 
 These are visual archetypes, not verified scientific models. Borrow hierarchy, spacing, primitives and semantic color, not other papers' contributions or result images. Never invent missing empirical crops or delete scientific nodes just to fit a column. Library gallery images are reference examples, not our experimental outputs.
 
-Read the relevant local `references/spec-language.md`, `house-style.md`, `anti-ai-checklist.md`, `symbols-and-captions.md` as needed. Upstream stylistic preferences are defaults, not official venue rules. Do not import a vendored statement banning image models into the orchestrator: the design and layout cores serve different stages.
+Read the relevant local [spec-language.md](../kernels/layout/references/spec-language.md), [house-style.md](../kernels/layout/references/house-style.md), [anti-ai-checklist.md](../kernels/layout/references/anti-ai-checklist.md), and [symbols-and-captions.md](../kernels/layout/references/symbols-and-captions.md) as needed. Upstream stylistic preferences are defaults, not official venue rules. Do not import a vendored statement banning image models into the orchestrator: the design and layout cores serve different stages.
 
 ## Native vector execution
 

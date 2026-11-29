@@ -9,6 +9,9 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from zipfile import ZipFile
 
 from PIL import Image
 
@@ -140,6 +143,27 @@ class VectorizationTests(unittest.TestCase):
         xml=(self.base/'result/figure.svg').read_text()
         self.assertIn('Encoder &amp; &lt;token&gt; 演示',xml)
         self.assertNotIn('<token>',xml)
+
+    def test_windows_pptx_writes_latin_and_east_asian_fonts_for_editable_text(self):
+        text = "Encoder 编码器"
+        path = self.base / "mixed.pptx"
+        layers = [{"type": "text", "id": "encoder", "rect": [10, 10, 170, 30], "text": text}]
+        with Image.new("RGB", (200, 120), "white") as source:
+            # Patch only the renderer's OS reference, not pathlib or python-pptx.
+            with patch.object(pipeline, "os", SimpleNamespace(name="nt")):
+                pipeline.build_pptx(path, source, layers, {}, "#FFFFFF")
+        with ZipFile(path) as pptx:
+            slide = ET.fromstring(pptx.read("ppt/slides/slide1.xml"))
+        ns = {
+            "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
+            "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+        }
+        run = slide.find("p:cSld/p:spTree/p:sp/p:txBody/a:p/a:r", ns)
+        self.assertIsNotNone(run)
+        self.assertEqual(run.findtext("a:t", namespaces=ns), text)
+        for font_tag in ("latin", "ea"):
+            self.assertEqual([font.get("typeface") for font in run.findall(f"a:rPr/a:{font_tag}", ns)],
+                             ["Microsoft YaHei"])
 
     def test_blank_vector_plan_rejected(self):
         self.plan['layers']=[self.plan['layers'][2]]

@@ -1,6 +1,6 @@
 interface:
   display_name: "Research Figure Studio"
-  short_description: "Scientific figures: image, scaffold, vector reconstruction"
-  default_prompt: "Use $research-figure to create or revise my scientific figure. Default to complete-image generation. Keep scaffold + generated assets as a core route, and reconstruct an approved image to SVG/PDF/PPTX with truly separate vector shapes and bitmap crops when requested. Inspect actual outputs; preserve exact topology and few labels. Report artifacts and pending reviews."
+  short_description: "Scientific figures: diagrams, data plots & editable vectors"
+  default_prompt: "Use $research-figure to create, revise, or audit my scientific publication figure. Route by deliverable: complete-image generation (default), code scaffold + generated assets, approved-image to editable SVG/PDF/PPTX, source-data plots, or TikZ. Inspect actual outputs, preserve exact topology and minimal labels, and report artifacts with exact review states."
 policy:
   allow_implicit_invocation: true
