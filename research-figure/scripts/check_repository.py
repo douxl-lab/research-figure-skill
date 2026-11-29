@@ -43,6 +43,15 @@ PRIVATE_NAMES = frozenset({
     "config.json", "settings.json",
 })
 PRIVATE_SUFFIXES = (".receipt.json", ".output.json", ".local", ".env", ".bak", ".tmp", ".swp")
+# Mirror .gitignore's credential globs and exact exceptions for locked configs.
+PRIVATE_NAME_FRAGMENTS = (
+    "secret", "credential", "api-key", "api_key", "password", "access-token",
+    "access_token", "refresh-token", "refresh_token", ".env.",
+)
+PUBLIC_VENDOR_CONFIGS = frozenset({
+    "research-figure/kernels/design/configs/model_config.template.yaml",
+    "research-figure/kernels/design/configs/model_registry.yaml",
+})
 DOCUMENT_EXTENSIONS = frozenset({".md", ".mdx", ".rst", ".adoc", ".org", ".txt"})
 BAD_EXTENSIONS = frozenset({
     ".pem", ".key", ".p12", ".pfx", ".p8", ".jks", ".keystore",
@@ -151,14 +160,20 @@ def safe_public_location(path: str) -> bool:
     pure = PurePosixPath(path)
     if pure.is_absolute() or pure.as_posix() != path or ".." in pure.parts or not pure.parts:
         return False
-    if any(part.lower() in PRIVATE_SEGMENTS for part in pure.parts):
+    parts = tuple(part.lower() for part in pure.parts)
+    if any(part in PRIVATE_SEGMENTS for part in parts) or (
+        "configs" in parts[:-1] and path not in PUBLIC_VENDOR_CONFIGS
+    ):
         return False
-    if any(part.startswith(".") for part in pure.parts[1:]):
+    if any(part.startswith(".") for part in parts[1:]):
         return False
-    name = pure.name.lower()
-    if name in PRIVATE_NAMES or name.startswith(".env") or ".local." in name:
+    if any(part.startswith((".env", "service-account", "service_account"))
+           or part.endswith(".env") or SENSITIVE_NAME.search(part)
+           or any(fragment in part for fragment in PRIVATE_NAME_FRAGMENTS)
+           for part in parts):
         return False
-    return not (name.endswith(PRIVATE_SUFFIXES) or SENSITIVE_NAME.search(name))
+    name = parts[-1]
+    return not (name in PRIVATE_NAMES or ".local." in name or name.endswith(PRIVATE_SUFFIXES))
 
 
 def public_path(path: str) -> bool:

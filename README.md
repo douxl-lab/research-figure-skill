@@ -6,7 +6,11 @@
 
 ## 0.10.0：官方规范对齐、边界优化与验证加固
 
-按 Agent Skills 官方规范整理发现元数据，细化中英文科研绘图触发词，并区分纯黑白印刷线图、交互式多视图可视分析等专用 Skill 的边界。加固 `check_skill.py` 无 PyYAML 时的元数据解析与包内链接校验，修复 Windows 下混合矢量化的中文字体选择，并移除公开入口里的本机私有链接。触发语料的离线回归只验证元数据与预期路线，不代表真实 LLM 的触发准确率。
+- **对齐 Agent Skills 官方规范。** 精简 [`SKILL.md`](research-figure/SKILL.md) 的发现元数据与执行结构，按需披露路线、契约与质量门槛；入口补齐包内相对路径和小节锚点，移除本机私有链接。
+- **优化中英文匹配。** 覆盖「论文图 / paper figure」「机制图 / mechanism diagram」「消融实验图 / ablation plot」「局部改图 / local edit」等高频请求；面向印刷的纯黑白线图和交互式多视图可视分析交给相邻专用 Skill，而非启动科研绘图编排。
+- **按路线执行，不混用内核。** `design-native` 的创意整图任务走设计内核，用 `kernel.py design next/record` 推进阶段；`hybrid-assembly` 按骨架、素材与组装交接执行，`image-to-vector` 按已批准源图和图层计划重建，`llm-svg` 则由宿主编写、渲染并检查 SVG。后三条路线不套用设计内核流程。
+- **加固离线校验。** `check_skill.py` 在无 PyYAML 时仍校验发现元数据，并检查跨行 Markdown 链接、包内路径及目标锚点。触发语料回归验证元数据与预期路线，不代表真实 LLM 的触发准确率。
+- **修复 Windows 兼容并同步 CI 版本。** PPTX 中文文本同时在 `<a:latin>` 与 `<a:ea>` 中声明字体，避免依赖默认东亚字体回退；修复 `layout-library.md` 的包内相对链接，CI 安装包文件名与产物名同步为 `0.10.0`。
 
 ## 0.9.2：第三条核心路线——生图后矢量/位图混合重建
 
@@ -223,7 +227,7 @@ python research-figure/scripts/build_package.py --out /outside-repo/research-fig
 
 ## 运行指引
 
-[设计内核](research-figure/references/design-core.md) · [版式素材](research-figure/references/layout-library.md) · [期刊机制图规范](research-figure/references/journal-mechanism-style.md) · [制作 SOP](research-figure/references/mechanism-figure-workflow.md) · [单点生图](research-figure/references/local-image-pipeline.md) · [原生重建](research-figure/references/reconstruction.md)
+[设计内核](research-figure/references/design-core.md) · [版式素材](research-figure/references/layout-library.md) · [期刊机制图规范](research-figure/references/journal-mechanism-style.md) · [制作 SOP](research-figure/references/mechanism-figure-workflow.md) · [单点生图](research-figure/references/local-image-pipeline.md) · [原生重建](research-figure/references/reconstruction.md) · [三路线说明](research-figure/references/routes.md) · [匹配边界](research-figure/references/agent-matching.md)
 
 ## 许可证与来源
 

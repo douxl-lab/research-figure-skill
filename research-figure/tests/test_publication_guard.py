@@ -97,6 +97,26 @@ class PublicationPolicyTests(unittest.TestCase):
                 result = subprocess.run(['git', '-C', str(root), 'check-ignore', '-q', name])
                 self.assertEqual(result.returncode, 0, name)
 
+    def test_private_paths_cannot_be_added_even_with_a_vendor_lock(self):
+        private = ('configs/model.yaml', 'embeddedsecret.py', 'api_key_data/tool.py',
+                   '.envrc', 'runtime.env.prod.yaml', '.vscode/settings.json',
+                   '.idea/inspection.xml', '.cursor/rules.py', '.claude/config.yaml',
+                   '.codex/config.py', '.agents/helper.py', '.gemini/session.json')
+        names = ['research-figure/assets/' + name for name in private]
+        names.append('research-figure/kernels/design/configs/model_config.yaml')
+        for name in names:
+            self.assertFalse(guard.safe_public_location(name), name)
+        for name in guard.PUBLIC_VENDOR_CONFIGS:
+            self.assertTrue(guard.safe_public_location(name), name)
+        if (REPO / '.gitignore').is_file():
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                git(root, 'init', '-q')
+                put(root, '.gitignore', (REPO / '.gitignore').read_bytes())
+                for name in names:
+                    result = subprocess.run(['git', '-C', str(root), 'check-ignore', '-q', name])
+                    self.assertEqual(result.returncode, 0, name)
+
     def test_gitignore_preserves_every_reviewed_runtime_file(self):
         if not (REPO / '.gitignore').is_file():
             self.skipTest('Installed Skill does not ship repository ignore rules')
@@ -106,9 +126,11 @@ class PublicationPolicyTests(unittest.TestCase):
             put(root, '.gitignore', (REPO / '.gitignore').read_bytes())
             names = sorted(set(guard.PUBLIC_DOCUMENTS) | set(guard.vendor_inventory(REPO)) |
                            {'research-figure/scripts/__init__.py', 'research-figure/agents/openai.yaml'})
-            result = subprocess.run(['git', '-C', str(root), 'check-ignore', '--stdin'],
-                                    input='\n'.join(names)+'\n', text=True, capture_output=True)
-            self.assertEqual(result.stdout, '', result.stdout)
+            # NUL-delimited bytes avoid CRLF translation on Windows stdin.
+            result = subprocess.run(['git', '-C', str(root), 'check-ignore', '-z', '--stdin'],
+                                    input=('\0'.join(names) + '\0').encode('utf-8'), capture_output=True)
+            self.assertEqual(result.stdout, b'')
+            self.assertEqual(result.returncode, 1, result.stderr)
 
     def test_symlink_ancestor_cannot_publish_first_party_file(self):
         with tempfile.TemporaryDirectory() as tmp:

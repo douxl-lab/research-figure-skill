@@ -100,8 +100,7 @@ mcp.yaml
 .scratch/
 
 # Credentials and actual environment/provider configuration, at any depth.
-.env
-.env.*
+.env*
 *.env
 *.env.*
 *.local
